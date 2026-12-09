@@ -3,7 +3,12 @@ import User from "../models/users.js";
 
 export const protect = async (req, res, next) => {
   try {
-    const token = req.cookies?.token;
+    const authorization = req.headers.authorization || "";
+    const bearerMatch = authorization.match(/^Bearer\s+(.+)$/i);
+
+    // Native clients authenticate with Bearer tokens. The web application
+    // continues to authenticate with its existing HTTP-only cookie.
+    const token = bearerMatch?.[1] || req.cookies?.token;
 
     if (!token) {
       return res.status(401).json({
@@ -12,14 +17,8 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET
-    );
-
-    const user = await User.findById(decoded.id).select(
-      "-password"
-    );
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.id).select("-password");
 
     if (!user) {
       return res.status(401).json({
@@ -36,7 +35,6 @@ export const protect = async (req, res, next) => {
     }
 
     req.user = user;
-
     next();
   } catch (error) {
     console.error("Authentication error:", error);
@@ -55,9 +53,9 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Authentication failed.",
     });
   }
-}
+};
